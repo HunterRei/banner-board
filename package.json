@@ -1,0 +1,155 @@
+{
+  "name": "banner-board",
+  "displayName": "Banner Board",
+  "description": "Preview every banner size side by side in one tiled panel, with replay-all, pause/scrub and auto-reload on save.",
+  "version": "0.4.1",
+  "publisher": "hunter",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "banner",
+    "html5 ads",
+    "display ads",
+    "gsap",
+    "preview"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "bannerBoard.open",
+        "title": "Open Banner Board",
+        "category": "Banner Board",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "bannerBoard.screenshots",
+        "title": "Capture Screenshots",
+        "category": "Banner Board"
+      },
+      {
+        "command": "bannerBoard.exportZips",
+        "title": "Export Zips for Handoff",
+        "category": "Banner Board"
+      },
+      {
+        "command": "bannerBoard.optimizePngs",
+        "title": "Optimize Screenshot PNGs (pngquant)",
+        "category": "Banner Board"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "bannerBoard.open",
+          "when": "explorerResourceIsFolder",
+          "group": "bannerBoard@1"
+        },
+        {
+          "command": "bannerBoard.screenshots",
+          "when": "explorerResourceIsFolder",
+          "group": "bannerBoard@2"
+        },
+        {
+          "command": "bannerBoard.exportZips",
+          "when": "explorerResourceIsFolder",
+          "group": "bannerBoard@4"
+        },
+        {
+          "command": "bannerBoard.optimizePngs",
+          "when": "explorerResourceIsFolder",
+          "group": "bannerBoard@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Banner Board",
+      "properties": {
+        "bannerBoard.sizePattern": {
+          "type": "string",
+          "default": "^(\\d+)x(\\d+)",
+          "description": "Regex matched against folder names to detect banner sizes. Capture groups 1 and 2 are width and height."
+        },
+        "bannerBoard.autoReload": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reload a banner automatically when a file in its folder is saved."
+        },
+        "bannerBoard.maxWeightKB": {
+          "type": "number",
+          "default": 150,
+          "description": "Spec check: maximum zipped weight per size, in KB."
+        },
+        "bannerBoard.assetFolder": {
+          "type": "string",
+          "default": "img",
+          "description": "Spec check: asset folder inside each size folder whose total weight is reported."
+        },
+        "bannerBoard.maxAssetWeightKB": {
+          "type": "number",
+          "default": 0,
+          "description": "Spec check: maximum weight of the asset folder, in KB. 0 reports the weight without a limit."
+        },
+        "bannerBoard.maxDurationSec": {
+          "type": "number",
+          "default": 30,
+          "description": "Spec check: maximum GSAP animation length, in seconds."
+        },
+        "bannerBoard.browserPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a Chromium-based browser for screenshots. Leave empty to auto-detect Chrome, Edge, Brave or Vivaldi."
+        },
+        "bannerBoard.screenshotScale": {
+          "type": "number",
+          "default": 1,
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Device pixel ratio for screenshots (2 = retina)."
+        },
+        "bannerBoard.pngquantPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to pngquant. Leave empty to auto-detect (PATH, /opt/homebrew/bin, /usr/local/bin). Install with: brew install pngquant"
+        },
+        "bannerBoard.pngquantQuality": {
+          "type": "string",
+          "default": "75-90",
+          "pattern": "^\\d{1,3}(-\\d{1,3})?$",
+          "description": "pngquant --quality min-max (0-100). Lower = smaller files. If the min can't be met, the original PNG is kept."
+        },
+        "bannerBoard.optimizeAfterScreenshots": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run pngquant automatically after every screenshot capture."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p . --noEmit && esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js --charset=utf8 --minify",
+    "watch": "esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js --charset=utf8 --sourcemap --watch",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --allow-missing-repository --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}

@@ -333,7 +333,8 @@
       if (d.type !== 'info') return;
       state.info[f.name] = d;
       const badge = f.tile.querySelector('.badge');
-      badge.textContent = d.gsap ? `GSAP ${d.duration.toFixed(1)}s` : d.cssAnimations ? 'CSS anim' : 'no GSAP';
+      badge.textContent = d.gsap ? `GSAP ${d.duration.toFixed(1)}s` : d.gsap2 ? 'GSAP 2 · no scrub' : d.cssAnimations ? 'CSS anim' : 'no GSAP';
+      badge.title = d.gsap2 ? 'GSAP 2 (TweenMax/TweenLite) detected. Preview, replay, console, specs and screenshots work; pause and scrub need GSAP 3.' : '';
       badge.hidden = false;
       badge.classList.toggle('muted', !d.gsap);
       const max = Math.max(1, ...Object.values(state.info).map((i) => i.duration || 0));

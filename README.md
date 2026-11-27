@@ -7,7 +7,7 @@ See every banner size side by side in one VS Code panel, then spec-check, screen
 **Preview**
 - **Tiled preview** of every size folder (`300x250/`, `728x90/`, …) at true pixel size
 - **Replay all** reloads every banner at the same moment, so you can compare timing across sizes
-- **Pause and scrub** every GSAP 3 timeline together (CSS/Web Animations too)
+- **Pause and scrub** every GSAP 3 timeline together (CSS/Web Animations too). GSAP 2 isn't supported for this; see [Compatibility](#compatibility).
 - **Reload on save**: editing `300x250/index.html` reloads just that banner, and shared files reload all of them
 - **Zoom**: Fit, 50–200%
 - **Preview background**: editor, white, black or checkerboard, for checking edges and borders
@@ -100,6 +100,20 @@ This uses the same `config.json` format as the team's `bannerScreenshots` CLI an
 **Optimizing:** install pngquant once with `brew install pngquant`. The extension finds it on your PATH or in `/opt/homebrew/bin` or `/usr/local/bin`, or you can set `bannerBoard.pngquantPath`. It runs with `--quality 75-90 --speed 1 --strip --skip-if-larger`, and if a file can't reach the minimum quality, the original is kept. pngquant is GPL-licensed, so it's used if installed rather than bundled.
 
 **Changes from the CLI:** frames now land on their labelled times. In the CLI, the first frame always waited 1s, and screenshot time accumulated between frames. Banners load over http instead of `file://`, and a single browser handles all sizes.
+
+## Compatibility
+
+| | GSAP 3 (`gsap.*`) | GSAP 2 (`TweenMax`, `TweenLite`, `TimelineMax`) |
+| --- | --- | --- |
+| Tiled preview, Replay all, reload on save | ✓ | ✓ |
+| Pause / scrub / step | ✓ | ✗ |
+| Animation length (spec check, scrubber range) | ✓ | ✗ |
+| Console, spec checks, zip export | ✓ | ✓ |
+| Screenshots | ✓ | ✓ (captured in real time, so the GSAP version doesn't matter) |
+
+Banners using GSAP 2 show a **GSAP 2 · no scrub** badge. CSS animations and the Web Animations API can be paused and scrubbed too.
+
+Requires VS Code 1.85 or newer. Screenshots need a Chromium-based browser (Chrome, Edge, Brave or Vivaldi), and PNG optimization needs [pngquant](https://pngquant.org/).
 
 ## Settings
 

@@ -119,7 +119,12 @@
   }
 
   function report() {
-    post('info', { gsap: !!gsap(), cssAnimations: webAnimations().length, duration: span() });
+    post('info', {
+      gsap: !!gsap(),
+      gsap2: !gsap() && !!(window.TweenMax || window.TweenLite || window.TimelineMax || window.TimelineLite),
+      cssAnimations: webAnimations().length,
+      duration: span(),
+    });
   }
 
   window.addEventListener('load', function () {

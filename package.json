@@ -1,23 +1,43 @@
 {
   "name": "banner-board",
   "displayName": "Banner Board",
-  "description": "Preview every banner size side by side in one tiled panel, with replay-all, pause/scrub and auto-reload on save.",
-  "version": "0.4.1",
-  "publisher": "hunter",
+  "description": "Preview every HTML5 banner size side by side in VS Code, with synced replay and GSAP 3 scrubbing, spec checks, a console for each banner, screenshots and handoff zips.",
+  "version": "1.0.0",
+  "publisher": "HunterRei",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#14161c",
+    "theme": "dark"
+  },
+  "pricing": "Free",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HunterRei/banner-board.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HunterRei/banner-board/issues"
+  },
+  "homepage": "https://github.com/HunterRei/banner-board#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Visualization",
+    "Testing",
     "Other"
   ],
   "keywords": [
     "banner",
+    "banners",
     "html5 ads",
     "display ads",
     "gsap",
-    "preview"
+    "ad preview",
+    "iab",
+    "clicktag",
+    "isi",
+    "screenshots"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],
@@ -140,16 +160,17 @@
     "compile": "tsc -p . --noEmit && esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js --charset=utf8 --minify",
     "watch": "esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js --charset=utf8 --sourcemap --watch",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --allow-missing-repository --no-dependencies"
+    "package": "vsce package --no-dependencies --githubBranch master",
+    "publish:local": "vsce publish --no-dependencies --githubBranch master"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "~1.85.0",
-    "@vscode/vsce": "^3.0.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^5.0.0"
-  },
-  "dependencies": {
-    "puppeteer-core": "^23.11.1"
   }
 }

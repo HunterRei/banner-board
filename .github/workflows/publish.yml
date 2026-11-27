@@ -1,0 +1,50 @@
+# Publishes to the VS Code Marketplace when a version tag (v1.2.3) is pushed.
+# Uses Marketplace Trusted Publishing (OIDC): no token is stored in this repo.
+# Setup: Marketplace → your publisher → Trusted Publishing → Create, with
+#   Repository owner = your GitHub user, Repository = banner-board, Workflow = publish.yml
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for Trusted Publishing
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }} # optional: also publish to Open VSX (Cursor, VSCodium, Windsurf)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check tag matches package.json version
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $v"
+            exit 1
+          fi
+
+      - name: Package
+        run: npx vsce package --no-dependencies --githubBranch master -o banner-board.vsix
+
+      - name: Publish to VS Code Marketplace
+        run: npx vsce publish --oidc --packagePath banner-board.vsix
+
+      - name: Publish to Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish banner-board.vsix -p "$OVSX_PAT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banner-board-vsix
+          path: banner-board.vsix

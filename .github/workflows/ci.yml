@@ -1,0 +1,26 @@
+# Type-checks, bundles and packages every pull request and push to master.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run compile
+      - run: npx vsce package --no-dependencies --githubBranch master -o banner-board.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banner-board-vsix
+          path: banner-board.vsix

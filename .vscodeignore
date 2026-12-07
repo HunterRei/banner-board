@@ -4,4 +4,8 @@ out/**
 **/*.map
 tsconfig.json
 .vscode/**
+.github/**
 images/**
+*.vsix
+CONTRIBUTING.md
+.gitignore

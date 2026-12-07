@@ -88,8 +88,8 @@ export function checkBanner(root: string, b: Banner, limits: SpecLimits): Spec {
   const outside = [...new Set([...html.matchAll(/(?:src|href)\s*=\s*["'](\.\.\/[^"']+)/gi)].map((m) => m[1]))];
   checks.push(
     outside.length
-      ? { id: 'external', label: `${outside.length} file(s) outside folder`, status: 'warn', detail: `Not included in the zip: ${outside.join(', ')}` }
-      : { id: 'external', label: 'Self-contained', status: 'ok' },
+      ? { id: 'external', label: outside.length === 1 ? '1 file referenced from outside the folder' : `${outside.length} files referenced from outside the folder`, status: 'warn', detail: `Not included in the zip: ${outside.join(', ')}` }
+      : { id: 'external', label: 'All files inside folder', status: 'ok' },
   );
 
   // Missing local assets referenced in index.html.

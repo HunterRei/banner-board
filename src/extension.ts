@@ -8,7 +8,7 @@ import { checkBanner, kb, Spec } from './specs';
 import { createZip, zipFolder } from './zip';
 import { findBrowser } from './browser';
 import { captureAll, loadConfig, SCREENSHOT_FOLDER } from './screenshots';
-import { findPngquant, optimizePngs, OptimizeResult } from './optimize';
+import { findPngquant, optimizePngs, OptimizeResult, Engine } from './optimize';
 
 const ZIP_FOLDER = '_zips';
 const boards = new Map<string, Board>();
@@ -22,6 +22,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('bannerBoard.open', (uri?: vscode.Uri) => openBoard(context, uri)),
     vscode.commands.registerCommand('bannerBoard.screenshots', async (uri?: vscode.Uri) => (await boardFor(context, uri))?.screenshots()),
     vscode.commands.registerCommand('bannerBoard.exportZips', async (uri?: vscode.Uri) => (await boardFor(context, uri))?.exportZips()),
+    vscode.commands.registerCommand('bannerBoard.chooseOptimizer', chooseOptimizer),
     vscode.commands.registerCommand('bannerBoard.optimizePngs', async (uri?: vscode.Uri) => (await boardFor(context, uri))?.optimize()),
   );
 }
@@ -57,6 +58,47 @@ async function boardFor(context: vscode.ExtensionContext, uri?: vscode.Uri) {
 }
 
 const cfg = () => vscode.workspace.getConfiguration('bannerBoard');
+
+function pngquantInstallCommand() {
+  return process.platform === 'darwin' ? 'brew install pngquant' : process.platform === 'win32' ? 'winget install pngquant' : 'sudo apt install pngquant';
+}
+
+/** bannerBoard.pngQuality, falling back to the pre-1.2 bannerBoard.pngquantQuality if the user set that. */
+function pngQuality(): string {
+  const c = cfg();
+  const legacy = c.inspect<string>('pngquantQuality');
+  const current = c.inspect<string>('pngQuality');
+  const userSet = (i?: { globalValue?: string; workspaceValue?: string; workspaceFolderValue?: string }) => i?.workspaceFolderValue ?? i?.workspaceValue ?? i?.globalValue;
+  return userSet(current) ?? userSet(legacy) ?? c.get<string>('pngQuality', '75-90');
+}
+
+async function chooseOptimizer() {
+  const current = cfg().get<Engine>('pngOptimizer', 'sharp');
+  const pq = findPngquant(cfg().get<string>('pngquantPath', ''));
+  const items: (vscode.QuickPickItem & { engine: Engine })[] = [
+    {
+      engine: 'sharp',
+      label: `${current === 'sharp' ? '$(check) ' : ''}sharp (built-in)`,
+      description: 'Recommended',
+      detail: 'Works with no install. About 56% smaller files in testing, with smooth gradients.',
+    },
+    {
+      engine: 'pngquant',
+      label: `${current === 'pngquant' ? '$(check) ' : ''}pngquant`,
+      description: pq ? `Installed: ${pq}` : `Not installed: ${pngquantInstallCommand()}`,
+      detail: 'Separate install. Files about 4% smaller than sharp in testing; uses the full quality range.',
+    },
+  ];
+  const pick = await vscode.window.showQuickPick(items, { title: 'PNG optimizer for screenshots', placeHolder: `Current: ${current}` });
+  if (!pick) return;
+  await cfg().update('pngOptimizer', pick.engine, vscode.ConfigurationTarget.Global);
+  if (pick.engine === 'pngquant' && !pq) {
+    const p = await vscode.window.showWarningMessage(`pngquant selected, but it isn't installed yet. Install it with "${pngquantInstallCommand()}".`, 'Copy Install Command');
+    if (p) vscode.env.clipboard.writeText(pngquantInstallCommand());
+  } else {
+    vscode.window.showInformationMessage(`PNG optimizer: ${pick.engine === 'sharp' ? 'sharp (built-in)' : 'pngquant'}`);
+  }
+}
 const sizePattern = () => cfg().get<string>('sizePattern', '^(\\d+)x(\\d+)');
 
 /** Use the right-clicked folder, or find banner roots in the workspace. */
@@ -332,29 +374,35 @@ class Board {
       vscode.window.showInformationMessage(`No ${SCREENSHOT_FOLDER}/ folder yet. Capture screenshots first.`);
       return;
     }
-    const bin = findPngquant(cfg().get<string>('pngquantPath', ''));
-    if (!bin) {
-      const install = process.platform === 'darwin' ? 'brew install pngquant' : process.platform === 'win32' ? 'winget install pngquant' : 'sudo apt install pngquant';
-      const pick = await vscode.window.showErrorMessage(
-        `pngquant isn't installed. Install it with "${install}", or set bannerBoard.pngquantPath.`,
-        'Copy Install Command', 'pngquant.org', 'Open Settings',
-      );
-      if (pick === 'Copy Install Command') vscode.env.clipboard.writeText(install);
-      if (pick === 'pngquant.org') vscode.env.openExternal(vscode.Uri.parse('https://pngquant.org/'));
-      if (pick === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', 'bannerBoard.pngquant');
-      return;
+    // Engine: sharp (built in) unless the user chose pngquant. A missing pngquant offers sharp for this run.
+    let engine: Engine = cfg().get<Engine>('pngOptimizer', 'sharp');
+    let bin: string | undefined;
+    if (engine === 'pngquant') {
+      bin = findPngquant(cfg().get<string>('pngquantPath', ''));
+      if (!bin) {
+        const pick = await vscode.window.showWarningMessage(
+          `pngquant is selected as the PNG optimizer but isn't installed. Install it with "${pngquantInstallCommand()}", or use the built-in optimizer.`,
+          'Use Built-in This Time', 'Copy Install Command', 'Open Settings',
+        );
+        if (pick === 'Copy Install Command') vscode.env.clipboard.writeText(pngquantInstallCommand());
+        if (pick === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', 'bannerBoard.pngOptimizer');
+        if (pick !== 'Use Built-in This Time') return;
+        engine = 'sharp';
+      }
     }
 
-    const quality = cfg().get<string>('pngquantQuality', '75-90');
+    const quality = pngQuality();
+    const label = engine === 'sharp' ? 'sharp (built-in)' : 'pngquant';
     this.setBusy('optimize');
-    output.appendLine(`[optimize] ${new Date().toLocaleTimeString()} ${bin} --quality ${quality}`);
+    output.appendLine(`[optimize] ${new Date().toLocaleTimeString()} ${label}${bin ? ` (${bin})` : ''}, quality ${quality}`);
     let r: OptimizeResult | undefined;
     try {
       r = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: 'Optimizing PNGs', cancellable: true },
+        { location: vscode.ProgressLocation.Notification, title: `Optimizing PNGs with ${label}`, cancellable: true },
         (progress, token) =>
           optimizePngs({
             dir: outDir,
+            engine,
             pngquant: bin,
             quality,
             onProgress: (done, total) => progress.report({ message: `${done}/${total}`, increment: 100 / total }),
@@ -365,11 +413,18 @@ class Board {
       output.appendLine(`  ${r.optimized} optimized, ${r.skipped} kept as-is, ${r.failed.length} failed · ${kb(r.before)} → ${kb(r.after)} (−${saved}%)`);
       r.failed.forEach((f) => output.appendLine(`    ⚠ ${f}`));
       if (!quiet) {
-        const msg = `Optimized ${r.files} PNGs: ${kb(r.before)} → ${kb(r.after)} (−${saved}%)` + (r.failed.length ? `, ${r.failed.length} failed` : '');
+        const msg = `Optimized ${r.files} PNGs with ${engine}: ${kb(r.before)} → ${kb(r.after)} (−${saved}%)` + (r.failed.length ? `, ${r.failed.length} failed` : '');
         (r.failed.length ? vscode.window.showWarningMessage(msg, 'Show Log') : vscode.window.showInformationMessage(msg)).then((p) => p && output.show());
       }
     } catch (e) {
-      vscode.window.showErrorMessage(`PNG optimization failed: ${(e as Error).message}`);
+      output.appendLine(`  ✖ ${(e as Error).stack ?? e}`);
+      const msg = engine === 'sharp'
+        ? `The built-in PNG optimizer couldn't run: ${(e as Error).message.split('\n')[0]}. You can switch to pngquant instead.`
+        : `PNG optimization failed: ${(e as Error).message}`;
+      vscode.window.showErrorMessage(msg, 'Show Log', ...(engine === 'sharp' ? ['Choose Optimizer'] : [])).then((p) => {
+        if (p === 'Show Log') output.show();
+        if (p === 'Choose Optimizer') vscode.commands.executeCommand('bannerBoard.chooseOptimizer');
+      });
     } finally {
       this.setBusy(null);
     }
@@ -427,7 +482,7 @@ class Board {
   </div>
   <div class="group divided">
     <button id="shots" title="Capture screenshots using HTML/config.json">📷 Screenshots</button>
-    <button id="optimize" title="Optimize every PNG in _screenshots/ with pngquant">🗜 Optimize PNGs</button>
+    <button id="optimize" title="Optimize every PNG in _screenshots/ (sharp built-in, or pngquant: Banner Board: Choose PNG Optimizer)">🗜 Optimize PNGs</button>
     <button id="zips" title="Zip every size for vendor handoff">⇩ Export zips</button>
     <button id="devtools" title="Open Webview Developer Tools (inspect elements, console)">⚙ DevTools</button>
   </div>

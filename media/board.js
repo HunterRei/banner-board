@@ -13,6 +13,7 @@
     bg: saved.bg || 'editor',
     showSpecs: !!saved.showSpecs,
     showConsole: !!saved.showConsole,
+    bounds: /** @type {Record<string, any>} */ ({}),
     logs: /** @type {Record<string, {level:string,text:string,source:string,t:number}[]>} */ ({}),
     autoReload: true,
     paused: false,
@@ -143,6 +144,31 @@
         label: `Animation ${info.duration.toFixed(1)}s / ${state.maxDurationSec}s`,
         status: ok ? 'ok' : 'warn',
       });
+    }
+    const b = state.bounds[name];
+    if (b) {
+      const fmt = (items) => {
+        const shown = items.slice(0, 5).map((x) => `${x.el} → ${Object.entries(x.o).map(([k, v]) => `${k} +${v}px`).join(', ')}`);
+        return shown.join(' · ') + (items.length > 5 ? ` · and ${items.length - 5} more` : '');
+      };
+      checks.push(
+        b.end.length
+          ? { id: 'bounds', label: `${b.end.length === 1 ? '1 element overflows' : b.end.length + ' elements overflow'} ${b.size.replace('x', '×')} at end frame`, status: 'warn', detail: fmt(b.end) }
+          : { id: 'bounds', label: `Fits inside ${b.size.replace('x', '×')}`, status: 'ok' },
+      );
+      if (b.during.length) {
+        checks.push({ id: 'bounds-anim', label: `${b.during.length === 1 ? '1 element overflows' : b.during.length + ' elements overflow'} only while animating`, status: 'info', detail: fmt(b.during) });
+      }
+      if (b.scroll) {
+        checks.push({
+          id: 'scroll',
+          label: `Page scrolls (${b.scroll.w}×${b.scroll.h})`,
+          status: 'warn',
+          detail: 'Content is larger than the banner and html/body don\'t hide overflow, so ad slots may show scrollbars.',
+        });
+      }
+    } else if (state.info[name]) {
+      checks.push({ id: 'bounds', label: 'Checking fit…', status: 'info', detail: 'Measured when the animation finishes.' });
     }
     return checks;
   }
@@ -320,7 +346,14 @@
       if (!f) return;
       if (d.type === 'loadstart') {
         state.logs[f.name] = []; // any (re)load starts a fresh console
+        delete state.bounds[f.name];
         renderConsole(f.name);
+        renderSpecs();
+        return;
+      }
+      if (d.type === 'bounds') {
+        state.bounds[f.name] = d;
+        renderSpecs();
         return;
       }
       if (d.type === 'log') {

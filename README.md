@@ -25,19 +25,21 @@ See every banner size side by side in one VS Code panel, then spec-check, screen
 - Total weight of the asset folder (`img/`), with the three heaviest files listed and an optional limit
 - `clickTag` present
 - `<meta name="ad.size">` matches the folder name
-- Files referenced outside the folder (`../`), which won't make it into the zip
+- **All files inside folder:** flags files referenced from outside the size folder (`../`), which won't make it into the zip
 - Missing local files referenced in `index.html`
+- **Fits inside the banner:** visible elements overflowing the banner at the end frame, listed with how far they overflow (e.g. `a#cta → right +12px`). Content clipped by an `overflow: hidden` container doesn't count, and elements outside the banner only while animating in are noted but not flagged.
+- **Page scroll:** content larger than the banner with no overflow hidden on `html` or `body`, which can cause scrollbars in ad slots
 - GSAP animation length against a limit (default 30s)
 
 **Screenshots** (📷): captures timed frames and ISI shots for every size, driven by `HTML/config.json`. See below.
 
-**Optimize PNGs** (🗜): runs [pngquant](https://pngquant.org/) over every PNG in `_screenshots/`, overwriting each file in place. It's also offered on the "screenshots saved" notification, and it can run automatically after every capture.
+**Optimize PNGs** (🗜): compresses every PNG in `_screenshots/` in place, with no install needed. It's also offered on the "screenshots saved" notification, and it can run automatically after every capture. You can switch to [pngquant](https://pngquant.org/) if you prefer; see [PNG optimization](#png-optimization).
 
 **Export zips** (⇩): writes one zip per size, with `index.html` at the zip root, plus an `_all-sizes.zip` bundle to send to the vendor. Junk like `.DS_Store` is skipped. If any size has spec warnings, it asks you to confirm first.
 
 ## Usage
 
-Right-click the folder that contains your size folders (e.g. `HTML/`) and choose **Open Banner Board**. The context menu also has **Capture Screenshots**, **Optimize Screenshot PNGs** and **Export Zips for Handoff**, and all four are in the Command Palette under "Banner Board".
+Right-click the folder that contains your size folders (e.g. `HTML/`) and choose **Open Banner Board**. The context menu also has **Capture Screenshots**, **Optimize Screenshot PNGs** and **Export Zips for Handoff**. These, plus **Choose PNG Optimizer**, are in the Command Palette under "Banner Board".
 
 ```
 PROJECT/
@@ -97,7 +99,23 @@ This uses the same `config.json` format as the team's `bannerScreenshots` CLI an
 - **Per-size overrides:** add a key named after the size (like `"728x90"` above) to override any setting for that size.
 - Screenshots need a Chromium-based browser. Chrome, Edge, Brave or Vivaldi is detected automatically, or set `bannerBoard.browserPath`.
 
-**Optimizing:** install pngquant once with `brew install pngquant`. The extension finds it on your PATH or in `/opt/homebrew/bin` or `/usr/local/bin`, or you can set `bannerBoard.pngquantPath`. It runs with `--quality 75-90 --speed 1 --strip --skip-if-larger`, and if a file can't reach the minimum quality, the original is kept. pngquant is GPL-licensed, so it's used if installed rather than bundled.
+## PNG optimization
+
+Two optimizers are available. Pick one with **Banner Board: Choose PNG Optimizer**, or the `bannerBoard.pngOptimizer` setting.
+
+| | sharp (default) | pngquant |
+| --- | --- | --- |
+| Install | Nothing. Built into the extension. | `brew install pngquant` (or `winget` / `apt`) |
+| Typical saving* | ~56% | ~58% |
+| Gradients | Smoother | Slight dithering speckle |
+| Quality setting | Uses the upper value of `pngQuality` | Uses the full min-max range, and keeps the original if it can't reach the minimum |
+
+\*Measured on 20 test frames with gradients, photo-like areas and ISI text, at quality `75-90`. Text was identical with both.
+
+Both reduce each image to an 8-bit palette, never make a file bigger, and skip PNGs that are already optimized, so running Optimize again is safe. Metadata is removed.
+
+- **sharp:** the WebAssembly build of [sharp](https://sharp.pixelplumbing.com/) ships inside the extension. It works the same on macOS, Windows and Linux.
+- **pngquant:** used if installed, not bundled, since it's GPL-licensed. Banner Board finds it on your PATH or in `/opt/homebrew/bin` or `/usr/local/bin`, or you can set `bannerBoard.pngquantPath`. If pngquant is selected but missing, you're offered the built-in optimizer for that run.
 
 **Changes from the CLI:** frames now land on their labelled times. In the CLI, the first frame always waited 1s, and screenshot time accumulated between frames. Banners load over http instead of `file://`, and a single browser handles all sizes.
 
@@ -113,7 +131,7 @@ This uses the same `config.json` format as the team's `bannerScreenshots` CLI an
 
 Banners using GSAP 2 show a **GSAP 2 · no scrub** badge. CSS animations and the Web Animations API can be paused and scrubbed too.
 
-Requires VS Code 1.85 or newer. Screenshots need a Chromium-based browser (Chrome, Edge, Brave or Vivaldi), and PNG optimization needs [pngquant](https://pngquant.org/).
+Requires VS Code 1.90 or newer. Screenshots need a Chromium-based browser (Chrome, Edge, Brave or Vivaldi). PNG optimization works out of the box; pngquant is optional.
 
 ## Settings
 
@@ -124,9 +142,10 @@ Requires VS Code 1.85 or newer. Screenshots need a Chromium-based browser (Chrom
 | `bannerBoard.maxAssetWeightKB` | `0` | Asset folder limit (0 = report only) |
 | `bannerBoard.maxDurationSec` | `30` | GSAP animation length limit |
 | `bannerBoard.screenshotScale` | `1` | Screenshot pixel ratio (2 = retina) |
-| `bannerBoard.pngquantQuality` | `75-90` | pngquant min-max quality (lower = smaller) |
-| `bannerBoard.optimizeAfterScreenshots` | `false` | Run pngquant automatically after every capture |
-| `bannerBoard.pngquantPath` | | pngquant binary (auto-detected if empty) |
+| `bannerBoard.pngOptimizer` | `sharp` | `sharp` (built-in) or `pngquant` |
+| `bannerBoard.pngQuality` | `75-90` | PNG quality min-max (lower = smaller) |
+| `bannerBoard.optimizeAfterScreenshots` | `false` | Optimize automatically after every capture |
+| `bannerBoard.pngquantPath` | | pngquant binary, when pngquant is selected (auto-detected if empty) |
 | `bannerBoard.browserPath` | | Browser for screenshots (auto-detected if empty) |
 | `bannerBoard.sizePattern` | `^(\d+)x(\d+)` | Regex for size folder names |
 | `bannerBoard.autoReload` | `true` | Reload on save |
@@ -135,11 +154,15 @@ Requires VS Code 1.85 or newer. Screenshots need a Chromium-based browser (Chrom
 
 The extension serves the banner folder from a local server bound to `127.0.0.1` and loads each size in an iframe inside a webview. A small helper script is injected into each served `index.html` (never written to disk). It talks to the board over `postMessage` to pause and seek `gsap.exportRoot()`. Screenshots drive a headless browser through `puppeteer-core` against the same server.
 
+## Licenses
+
+Banner Board is MIT-licensed. Third-party packages included in the extension, and their licenses, are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That file is generated at build time.
+
 ## Development
 
 ```
 npm install
-npm run compile   # type-check + bundle to dist/
+npm run compile   # type-check, bundle to dist/, copy in sharp, write THIRD_PARTY_NOTICES.md
 # F5 in VS Code to launch the Extension Development Host
 npm run package   # builds banner-board-x.y.z.vsix
 ```
